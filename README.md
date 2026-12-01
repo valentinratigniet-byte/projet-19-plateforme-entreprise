@@ -28,6 +28,45 @@ pas en périphérie.
 comparable en ampleur à la
 [data platform contrôle de gestion](https://github.com/valentinratigniet-byte/data-platform-controle-gestion) — voir l'issue de cadrage pour le détail.
 
+## 🧭 Méthodologie : la démarche, étape par étape
+
+**1. Laisser les défauts émerger de l'usage.** Chaque base source est alimentée par un simulateur qui la fait
+vivre sur plusieurs mois : les doublons, les index inutiles, le bloat ou le stock négatif apparaissent comme en
+production, au lieu d'être posés à la main là où on sait déjà qu'on les cherchera.
+
+**2. Un domaine à la fois, de bout en bout.** Source → ingestion → staging → fait → RLS → documentation, validé
+avant de lancer le domaine suivant. Jamais plusieurs chantiers à moitié faits : chaque domaine terminé sert de
+gabarit au suivant (même standard pour les 5).
+
+**3. Documenter la décision avant le code.** Chaque domaine a son état « avant » mesuré, ses décisions, ses règles
+de transformation et son état « après » (`domaines/*/avant.md`, `decisions.md`, `regles-transformation.md`,
+`apres.md`). On peut relire pourquoi une règle existe, pas seulement ce qu'elle fait.
+
+**4. Ingérer sans jamais abîmer la source.** Lecture seule sur toute source externe, ingestion idempotente (relancée pour
+le vérifier), historique des changements conservé par snapshot SCD2, et CDC natif là où la source le permet
+(fournisseurs SQL Server). Quand elle ne le permet pas (Firebird), c'est écrit.
+
+**5. Choisir la clé de rapprochement dans les données, pas dans la théorie.** En finance, le numéro de facture
+n'est pas partagé entre les sources : le rapprochement facture / écriture se fait par SIREN et montant. Résultat
+mesuré : 91 % de rapprochement automatique pour la facture électronique structurée, contre 44 % pour le canal non
+structuré.
+
+**6. Prouver la sécurité avec les vrais rôles.** La RLS est posée en `post_hook` dbt (elle survit à chaque
+reconstruction), puis vérifiée par `SET ROLE` sur chaque rôle : ce que voit la direction, ce que voit le support,
+et ce qu'ils ne doivent pas voir (IBAN masqué par sécurité colonne, aucune donnée personnelle pour la direction).
+
+**7. Rapporter ce qu'on trouve, y compris rien.** L'analyse transverse (campagne → ventes → écart budgétaire) ne
+trouve aucune corrélation marketing → ventes, et explique pourquoi : les clients B2B des ventes et les contacts du
+CRM n'ont aucune entité commune. C'est une découverte d'architecture, publiée telle quelle plutôt que forcée.
+
+**8. Vérifier un outil avant de croire son résultat.** Le premier audit de housekeeping signalait 182 index
+inutilisés sous SQL Server : c'étaient des objets système. Les faux positifs ont été filtrés avant toute
+publication.
+
+**Ce que j'ai écarté et pourquoi :** Oracle et ClickHouse comme sources supplémentaires (2 à 8 Go de RAM, trop
+lourds pour un VPS partagé), un rafraîchissement automatique de Filiation depuis GitHub Actions (il aurait fallu
+exposer l'entrepôt à Internet), et l'agent IA de surveillance (Phase 8) tant que le reste n'était pas solide.
+
 ## 🗂️ Architecture
 
 ![Schéma d'architecture](docs/architecture.png)
